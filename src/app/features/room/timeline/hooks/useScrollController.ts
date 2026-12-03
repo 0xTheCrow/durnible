@@ -49,6 +49,7 @@ export type ScrollController = {
 const AUTO_SCROLL_FALLBACK_MS = 1000;
 const ANCHOR_SATISFIED_TOLERANCE_PX = 2;
 const LARGE_SCROLL_JUMP_PX = 600;
+const TOUCH_DRAG_TOLERANCE_PX = 1;
 
 export const LATEST_MESSAGE_BOTTOM_RELEASE_THRESHOLD_PX = 20;
 
@@ -128,6 +129,14 @@ export const useScrollController = ({
   const autoScrollTimerRef = useRef(0);
   const userScrollSinceBottomRef = useRef(false);
   const isLatestMessageBottomIntersectingRef = useRef(false);
+  const touchBaselineScrollTopRef = useRef<number | null>(null);
+
+  const checkIsTouchDragging = useCallback((): boolean => {
+    const scrollElement = scrollRef.current;
+    const touchBaselineScrollTop = touchBaselineScrollTopRef.current;
+    if (!scrollElement || touchBaselineScrollTop === null) return false;
+    return Math.abs(scrollElement.scrollTop - touchBaselineScrollTop) > TOUCH_DRAG_TOLERANCE_PX;
+  }, [scrollRef]);
 
   const freeScrollAnchorRef = useRef<{ element: HTMLElement; viewportOffset: number } | null>(null);
 
@@ -216,6 +225,9 @@ export const useScrollController = ({
       if (!scrollElement || latestMessageBottomScrollTop === null) return;
       const scrollTopBefore = scrollElement.scrollTop;
       scrollElement.scrollTo({ top: latestMessageBottomScrollTop, behavior });
+      if (touchBaselineScrollTopRef.current !== null) {
+        touchBaselineScrollTopRef.current = scrollElement.scrollTop;
+      }
       traceTimelineScroll('apply:scrollToLatestMessageBottom', {
         behavior,
         scrollTopBefore: Math.round(scrollTopBefore),
@@ -242,12 +254,16 @@ export const useScrollController = ({
   const pinToLatestMessageBottom = useCallback(
     ({ animate = false }: BehaviorOptions = {}) => {
       intentRef.current = { kind: 'latestMessageBottom' };
+      if (checkIsTouchDragging()) {
+        traceTimelineScroll('pinToLatestMessageBottom:skipped-for-touch-drag', { animate });
+        return;
+      }
       userScrollSinceBottomRef.current = false;
       beginAutoScroll();
       traceTimelineScroll('pinToLatestMessageBottom', { animate });
       apply(animate ? 'smooth' : 'instant');
     },
-    [apply, beginAutoScroll]
+    [apply, beginAutoScroll, checkIsTouchDragging]
   );
 
   const pinToAnchor = useCallback(
@@ -362,6 +378,11 @@ export const useScrollController = ({
         maintainFreePosition();
         return;
       }
+      if (intent.kind === 'latestMessageBottom' && checkIsTouchDragging()) {
+        traceTimelineScroll('maintainPosition:skipped-for-touch-drag');
+        maintainFreePosition();
+        return;
+      }
       if (
         intent.kind === 'latestMessageBottom' &&
         !isScrollViewportResize &&
@@ -383,7 +404,14 @@ export const useScrollController = ({
     resizeObserver.observe(contentElement);
     resizeObserver.observe(scrollElement);
     return () => resizeObserver.disconnect();
-  }, [scrollRef, contentRef, apply, unfocusedAutoScrollRef, maintainFreePosition]);
+  }, [
+    scrollRef,
+    contentRef,
+    apply,
+    unfocusedAutoScrollRef,
+    maintainFreePosition,
+    checkIsTouchDragging,
+  ]);
 
   useEffect(() => {
     const scrollElement = scrollRef.current;
@@ -420,6 +448,19 @@ export const useScrollController = ({
         }
       }
       endAutoScroll();
+    };
+    const handleTouchEnd = (event: TouchEvent) => {
+      if (event.touches.length > 0 || touchBaselineScrollTopRef.current === null) return;
+      touchBaselineScrollTopRef.current = null;
+      traceTimelineScroll('touch:end', { intent: intentRef.current.kind });
+    };
+    const handleTouchStart = (event: TouchEvent) => {
+      if (touchBaselineScrollTopRef.current === null) {
+        touchBaselineScrollTopRef.current = scrollElement.scrollTop;
+      }
+      if (!(event.target instanceof HTMLElement)) return;
+      event.target.addEventListener('touchend', handleTouchEnd, { once: true });
+      event.target.addEventListener('touchcancel', handleTouchEnd, { once: true });
     };
     let lastScrollSampleAt = 0;
     let lastLoggedScrollTop = scrollElement.scrollTop;
@@ -468,14 +509,21 @@ export const useScrollController = ({
       traceTimelineScroll('scrollEnd', scrollStateDetail());
     };
     scrollElement.addEventListener('wheel', handleUserInput, { passive: true });
+    scrollElement.addEventListener('touchstart', handleTouchStart, { passive: true });
     scrollElement.addEventListener('touchmove', handleUserInput, { passive: true });
+    scrollElement.addEventListener('touchend', handleTouchEnd);
+    scrollElement.addEventListener('touchcancel', handleTouchEnd);
     scrollElement.addEventListener('mousedown', handleUserInput);
     scrollElement.addEventListener('keydown', handleUserInput);
     scrollElement.addEventListener('scroll', handleScroll, { passive: true });
     scrollElement.addEventListener('scrollend', handleScrollEnd);
     return () => {
+      touchBaselineScrollTopRef.current = null;
       scrollElement.removeEventListener('wheel', handleUserInput);
+      scrollElement.removeEventListener('touchstart', handleTouchStart);
       scrollElement.removeEventListener('touchmove', handleUserInput);
+      scrollElement.removeEventListener('touchend', handleTouchEnd);
+      scrollElement.removeEventListener('touchcancel', handleTouchEnd);
       scrollElement.removeEventListener('mousedown', handleUserInput);
       scrollElement.removeEventListener('keydown', handleUserInput);
       scrollElement.removeEventListener('scroll', handleScroll);
