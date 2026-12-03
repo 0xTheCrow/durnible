@@ -129,6 +129,39 @@ export const refreshOccupiedCallMemberships = (matrixClient: MatrixClient): void
   });
 };
 
+export type CallDeviceMembership = Pick<CallMembership, 'userId' | 'deviceId' | 'createdTs'> & {
+  isExpired: () => boolean;
+};
+
+const checkIsMembershipNewer = (
+  candidate: CallDeviceMembership,
+  reference: CallDeviceMembership
+): boolean => {
+  const candidateCreatedTs = candidate.createdTs();
+  const referenceCreatedTs = reference.createdTs();
+  if (candidateCreatedTs !== referenceCreatedTs) return candidateCreatedTs > referenceCreatedTs;
+  return candidate.deviceId > reference.deviceId;
+};
+
+export const checkIsCallDeviceSuperseded = (
+  memberships: CallDeviceMembership[],
+  userId: string,
+  deviceId: string
+): boolean => {
+  const ownMembership = memberships.find(
+    (membership) => membership.userId === userId && membership.deviceId === deviceId
+  );
+  if (!ownMembership) return false;
+
+  return memberships.some(
+    (membership) =>
+      membership.userId === userId &&
+      membership.deviceId !== deviceId &&
+      !membership.isExpired() &&
+      checkIsMembershipNewer(membership, ownMembership)
+  );
+};
+
 export const getActiveCallParticipantIds = (memberships: CallParticipantMembership[]): string[] => {
   const seenUserIds = new Set<string>();
   const participantIds: string[] = [];

@@ -19,6 +19,8 @@ export const activeCallRoomIdAtom = atom<string | undefined>((get) => {
 
 export const isCallPaneCollapsedAtom = atom(false);
 
+export const isCallSupersededNoticeVisibleAtom = atom(false);
+
 export type CallPopOut = {
   participant: Participant;
   source: Track.Source.Camera | Track.Source.ScreenShare;

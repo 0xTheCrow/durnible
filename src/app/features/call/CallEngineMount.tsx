@@ -1,8 +1,11 @@
 import React, { useEffect } from 'react';
-import { useAtom } from 'jotai';
+import { useAtom, useSetAtom } from 'jotai';
 import type { Participant } from 'livekit-client';
 import { ConnectionState, DisconnectReason, RoomEvent } from 'livekit-client';
-import { callStateAtom } from '../../state/call';
+import { MatrixRTCSessionEvent } from 'matrix-js-sdk/lib/matrixrtc';
+import { callStateAtom, isCallSupersededNoticeVisibleAtom } from '../../state/call';
+import { checkIsCallDeviceSuperseded } from '../../utils/call';
+import { useCallActions } from './CallProvider';
 import type { CallState } from '../../state/call';
 import { LEAVE_MEMBERSHIP_TIMEOUT_MS } from '../../plugins/call/CallConnection';
 import { setAudioSessionType } from '../../plugins/call/audioSession';
@@ -23,6 +26,8 @@ export function CallEngineMount() {
       ? callState.connection
       : undefined;
   const [preferredAudioOutputDeviceId] = useSetting(settingsAtom, 'preferredAudioOutputDeviceId');
+  const setIsCallSupersededNoticeVisible = useSetAtom(isCallSupersededNoticeVisibleAtom);
+  const { endCall } = useCallActions();
 
   useActiveCallParticipantSnapshotsStore(connection?.livekitRoom);
 
@@ -83,6 +88,31 @@ export function CallEngineMount() {
       livekitRoom.off(RoomEvent.EncryptionError, handleEncryptionError);
     };
   }, [connection, setCallState]);
+
+  useEffect(() => {
+    if (!connection) return undefined;
+    const { matrixClient, rtcSession } = connection;
+    const userId = matrixClient.getUserId();
+    const deviceId = matrixClient.getDeviceId();
+    if (!userId || !deviceId) return undefined;
+
+    let isLeavingSupersededCall = false;
+    const leaveIfSuperseded = () => {
+      if (isLeavingSupersededCall) return;
+      if (!checkIsCallDeviceSuperseded(rtcSession.memberships, userId, deviceId)) return;
+      isLeavingSupersededCall = true;
+      setIsCallSupersededNoticeVisible(true);
+      endCall().catch((error) =>
+        console.error('CallEngineMount: failed to leave superseded call', error)
+      );
+    };
+
+    rtcSession.on(MatrixRTCSessionEvent.MembershipsChanged, leaveIfSuperseded);
+    leaveIfSuperseded();
+    return () => {
+      rtcSession.off(MatrixRTCSessionEvent.MembershipsChanged, leaveIfSuperseded);
+    };
+  }, [connection, endCall, setIsCallSupersededNoticeVisible]);
 
   return (
     <>

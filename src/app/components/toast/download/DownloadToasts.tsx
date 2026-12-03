@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Box, Icon, IconButton, Icons, Spinner, Text } from 'folds';
-import type { DownloadStatus } from '../../utils/downloadStatus';
-import { subscribeDownloadStatus } from '../../utils/downloadStatus';
-import * as css from './DownloadToasts.css';
+import { Box, Icon, Icons, Spinner, Text } from 'folds';
+import type { DownloadStatus } from '../../../utils/downloadStatus';
+import { subscribeDownloadStatus } from '../../../utils/downloadStatus';
+import { Toast } from '../Toast';
 
 export const DOWNLOAD_TOAST_DURATION_MS = 6000;
 
@@ -45,13 +44,30 @@ function DownloadToast({ download, onDismiss }: DownloadToastProps) {
     return () => clearTimeout(dismissTimeout);
   }, [downloadId, isInProgress, onDismiss]);
 
-  const summary = (
-    <>
-      {isInProgress ? (
-        <Spinner size="200" variant="Secondary" />
-      ) : (
-        <Icon size="200" src={download.state === 'completed' ? Icons.Download : Icons.Warning} />
-      )}
+  const showInFolder = download.state === 'completed' ? download.showInFolder : undefined;
+
+  return (
+    <Toast
+      icon={
+        isInProgress ? (
+          <Spinner size="200" variant="Secondary" />
+        ) : (
+          <Icon size="200" src={download.state === 'completed' ? Icons.Download : Icons.Warning} />
+        )
+      }
+      onClick={
+        showInFolder
+          ? () => {
+              showInFolder();
+              onDismiss(downloadId);
+            }
+          : undefined
+      }
+      title={showInFolder ? 'Show in folder' : undefined}
+      onDismiss={() => onDismiss(downloadId)}
+      dismissLabel="Dismiss download message"
+      data-testid="download-toast"
+    >
       <Box direction="Column" style={{ minWidth: 0 }}>
         <Text size="T300" truncate>
           {filename}
@@ -62,47 +78,7 @@ function DownloadToast({ download, onDismiss }: DownloadToastProps) {
             download.percent !== undefined && <span aria-hidden>{` ${download.percent}%`}</span>}
         </Text>
       </Box>
-    </>
-  );
-
-  const showInFolder = download.state === 'completed' ? download.showInFolder : undefined;
-
-  return (
-    <Box className={css.DownloadToast} gap="100" alignItems="Center" data-testid="download-toast">
-      {showInFolder ? (
-        <Box
-          as="button"
-          type="button"
-          className={css.DownloadToastReveal}
-          grow="Yes"
-          gap="300"
-          alignItems="Center"
-          onClick={() => {
-            showInFolder();
-            onDismiss(downloadId);
-          }}
-          title="Show in folder"
-        >
-          {summary}
-        </Box>
-      ) : (
-        <Box className={css.DownloadToastSummary} grow="Yes" gap="300" alignItems="Center">
-          {summary}
-        </Box>
-      )}
-      <Box shrink="No">
-        <IconButton
-          size="300"
-          variant="Surface"
-          fill="None"
-          radii="300"
-          onClick={() => onDismiss(downloadId)}
-          aria-label="Dismiss download message"
-        >
-          <Icon size="100" src={Icons.Cross} />
-        </IconButton>
-      </Box>
-    </Box>
+    </Toast>
   );
 }
 
@@ -142,15 +118,8 @@ export function DownloadToasts() {
     []
   );
 
-  return createPortal(
-    <Box
-      className={css.DownloadToastStack}
-      direction="Column"
-      alignItems="Center"
-      gap="200"
-      role="status"
-      aria-atomic="false"
-    >
+  return (
+    <>
       {downloadToasts
         .filter((toast) => !toast.isHidden)
         .map((toast) => (
@@ -160,7 +129,6 @@ export function DownloadToasts() {
             onDismiss={dismissDownload}
           />
         ))}
-    </Box>,
-    document.body
+    </>
   );
 }
