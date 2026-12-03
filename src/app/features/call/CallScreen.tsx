@@ -207,20 +207,20 @@ export function CallScreen() {
       : undefined;
   const isOpen = isMobile && connection !== undefined && !isCollapsed;
 
+  if (!isOpen || !connection) return null;
+
   return (
     <OverlayModal
-      open={isOpen}
+      open
       onClose={() => setIsCollapsed(true)}
       backdrop={false}
       focusTrapOptions={{ clickOutsideDeactivates: false }}
     >
-      {isOpen && connection && (
-        <ConnectedCallScreen
-          connection={connection}
-          isReconnecting={callState.status === 'reconnecting'}
-          onMinimize={() => setIsCollapsed(true)}
-        />
-      )}
+      <ConnectedCallScreen
+        connection={connection}
+        isReconnecting={callState.status === 'reconnecting'}
+        onMinimize={() => setIsCollapsed(true)}
+      />
     </OverlayModal>
   );
 }
