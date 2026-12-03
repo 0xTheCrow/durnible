@@ -22,6 +22,7 @@ const CALL_POP_OUT_DRAG_END_CHANNEL = 'durnible:call-pop-out:drag-end';
 const CALL_POP_OUT_WINDOW_NAME_PREFIX = 'durnible-call-pop-out-';
 const CALL_POP_OUT_MIN_WIDTH_PX = 160;
 const CALL_POP_OUT_MIN_HEIGHT_PX = 90;
+const WAYLAND_RENDERER_ARGUMENT = '--durnible-wayland';
 
 const webBuildDirectory = path.join(__dirname, '..', '..', '..', 'dist');
 const indexHtmlPath = path.join(webBuildDirectory, 'index.html');
@@ -136,6 +137,13 @@ const registerDevToolsMenuChannel = (): void => {
   });
 };
 
+const checkIsWaylandWindowSystem = (): boolean => {
+  if (process.platform !== 'linux') return false;
+  const ozonePlatform = app.commandLine.getSwitchValue('ozone-platform');
+  if (ozonePlatform) return ozonePlatform === 'wayland';
+  return process.env.XDG_SESSION_TYPE === 'wayland' || Boolean(process.env.WAYLAND_DISPLAY);
+};
+
 let callPopOutWindow: BrowserWindow | undefined;
 type CallPopOutDrag = {
   cursorOffsetX: number;
@@ -189,6 +197,7 @@ const createMainWindow = (): void => {
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
+      additionalArguments: checkIsWaylandWindowSystem() ? [WAYLAND_RENDERER_ARGUMENT] : [],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

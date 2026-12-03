@@ -46,6 +46,7 @@ export type DesktopDownloadStatus =
 type DesktopBridge = {
   isDesktop: true;
   platform: string;
+  isWayland: boolean;
   setMediaAuth: (config: DesktopMediaAuthConfig) => void;
   setDevToolsEnabled: (enabled: boolean) => void;
   onScreenshareSourceRequest: (
@@ -84,6 +85,8 @@ const getDesktopBridge = (): DesktopBridge | undefined =>
 export const checkIsDesktopApp = (): boolean => getDesktopBridge()?.isDesktop === true;
 
 export const checkIsDesktopLinuxApp = (): boolean => getDesktopBridge()?.platform === 'linux';
+
+export const checkIsDesktopWaylandApp = (): boolean => getDesktopBridge()?.isWayland === true;
 
 export const syncDesktopMediaAuth = (): void => {
   const bridge = getDesktopBridge();

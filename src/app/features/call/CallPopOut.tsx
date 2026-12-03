@@ -13,13 +13,17 @@ import { useParticipantTrackPublications } from '../../hooks/call/useParticipant
 import { useRoomName } from '../../hooks/room/useRoomMeta';
 import {
   checkIsDesktopApp,
+  checkIsDesktopWaylandApp,
   dragDesktopCallPopOutWindow,
   endDesktopCallPopOutWindowDrag,
   startDesktopCallPopOutWindowDrag,
 } from '../../platform/desktop';
 import { copyDocumentStyles } from '../../plugins/call/popOutWindow';
+import { useTimeoutToggle } from '../../hooks/useTimeoutToggle';
 import * as paneCss from './CallPane.css';
 import * as css from './CallPopOut.css';
+
+const WAYLAND_BAR_IDLE_HIDE_MS = 2000;
 
 class PopOutWindowElementInfo implements ElementInfo {
   visible = true;
@@ -73,6 +77,8 @@ export function CallPopOutWindow({ popOut, room }: CallPopOutWindowProps) {
   const videoPublication = trackPublications.find((publication) => publication.source === source);
   const videoTrack = videoPublication?.isMuted ? undefined : videoPublication?.track;
   const isDesktopApp = checkIsDesktopApp();
+  const isWaylandApp = checkIsDesktopWaylandApp();
+  const [isBarRevealed, revealBar] = useTimeoutToggle(WAYLAND_BAR_IDLE_HIDE_MS);
   const isMirrored = participant.isLocal && source === Track.Source.Camera;
 
   useEffect(() => {
@@ -118,17 +124,21 @@ export function CallPopOutWindow({ popOut, room }: CallPopOutWindowProps) {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) dragDesktopCallPopOutWindow();
   };
 
-  const windowDragProps = isDesktopApp
-    ? {
+  const getPointerProps = () => {
+    if (isWaylandApp) return { onPointerMove: revealBar };
+    if (isDesktopApp) {
+      return {
         onPointerDown: startDraggingWindow,
         onPointerMove: dragWindow,
         onPointerUp: endDesktopCallPopOutWindowDrag,
         onPointerCancel: endDesktopCallPopOutWindowDrag,
-      }
-    : undefined;
+      };
+    }
+    return undefined;
+  };
 
   return createPortal(
-    <div className={css.CallPopOut} {...windowDragProps} data-testid="call-pop-out">
+    <div className={css.CallPopOut} {...getPointerProps()} data-testid="call-pop-out">
       <video
         ref={videoRef}
         className={classNames(css.CallPopOutVideo, isMirrored && paneCss.CallTileVideoMirrored)}
@@ -137,7 +147,14 @@ export function CallPopOutWindow({ popOut, room }: CallPopOutWindowProps) {
         muted
         data-testid="call-pop-out-video"
       />
-      <div className={css.CallPopOutBar}>
+      <div
+        className={classNames(
+          css.CallPopOutBar,
+          isWaylandApp ? css.CallPopOutBarDragHandle : css.CallPopOutBarRevealedOnHover,
+          isWaylandApp && isBarRevealed && css.CallPopOutBarRevealed
+        )}
+        data-testid="call-pop-out-bar"
+      >
         <Box grow="Yes" alignItems="Baseline" gap="200">
           <Text as="span" size="T500" truncate>
             {displayName}&apos;s stream

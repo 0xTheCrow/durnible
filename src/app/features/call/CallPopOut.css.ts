@@ -28,10 +28,26 @@ export const CallPopOutBar = style({
   opacity: 0,
   transition: 'opacity 100ms ease',
   selectors: {
-    [`${CallPopOut}:hover &, ${CallPopOut}:focus-within &`]: {
+    [`${CallPopOut}:focus-within &`]: {
       opacity: 1,
     },
   },
+});
+
+export const CallPopOutBarRevealedOnHover = style({
+  selectors: {
+    [`${CallPopOut}:hover &`]: {
+      opacity: 1,
+    },
+  },
+});
+
+export const CallPopOutBarDragHandle = style({
+  WebkitAppRegion: 'drag',
+});
+
+export const CallPopOutBarRevealed = style({
+  opacity: 1,
 });
 
 export const CallPopOutCloseButton = style({
@@ -44,6 +60,7 @@ export const CallPopOutCloseButton = style({
   backgroundColor: 'transparent',
   color: 'white',
   cursor: 'pointer',
+  WebkitAppRegion: 'no-drag',
   selectors: {
     '&:hover': {
       backgroundColor: 'rgba(255, 255, 255, 0.2)',
