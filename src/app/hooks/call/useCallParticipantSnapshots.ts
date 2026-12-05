@@ -18,6 +18,11 @@ export const checkIsParticipantSnapshotStreamingVideo = (
   participantSnapshot: CallParticipantSnapshot
 ): boolean => participantSnapshot.isScreensharing || participantSnapshot.isCameraEnabled;
 
+export const checkIsScreensharing = (participant: Participant): boolean => {
+  const publication = participant.getTrackPublication(Track.Source.ScreenShare);
+  return publication !== undefined && !publication.isMuted;
+};
+
 export const checkIsScreenshareAudioEnabled = (participant: Participant): boolean => {
   const publication = participant.getTrackPublication(Track.Source.ScreenShareAudio);
   return publication !== undefined && !publication.isMuted;
@@ -26,13 +31,12 @@ export const checkIsScreenshareAudioEnabled = (participant: Participant): boolea
 const getCallParticipantSnapshots = (livekitRoom?: LivekitRoom): CallParticipantSnapshot[] => {
   if (!livekitRoom) return [];
   return getLivekitParticipants(livekitRoom).map((participant) => {
-    const screensharePublication = participant.getTrackPublication(Track.Source.ScreenShare);
     const cameraPublication = participant.getTrackPublication(Track.Source.Camera);
     const microphonePublication = participant.getTrackPublication(Track.Source.Microphone);
     return {
       key: participant.identity,
       participant,
-      isScreensharing: screensharePublication !== undefined && !screensharePublication.isMuted,
+      isScreensharing: checkIsScreensharing(participant),
       isScreenshareAudioEnabled: checkIsScreenshareAudioEnabled(participant),
       isCameraEnabled: cameraPublication !== undefined && !cameraPublication.isMuted,
       isMicrophoneMuted: microphonePublication === undefined || microphonePublication.isMuted,

@@ -16,6 +16,7 @@ import type { StickerPackOrderContent } from '../app/hooks/emoji/useStickerPackO
 import type { FavoriteEmojiContent } from '../app/plugins/favorite-emoji';
 import type { RecentEmojiContent } from '../app/plugins/recent-emoji';
 import type { PowerLevelTags } from '../app/hooks/members/usePowerLevelTags';
+import type { CallScreenshareContent } from '../app/utils/call';
 
 declare module 'matrix-js-sdk/lib/@types/event.ts' {
   interface AccountDataEvents {
@@ -30,6 +31,7 @@ declare module 'matrix-js-sdk/lib/@types/event.ts' {
   interface StateEvents {
     'im.ponies.room_emotes': PackContent;
     'in.cinny.room.power_level_tags': PowerLevelTags;
+    'durnible.call.screenshare': CallScreenshareContent;
   }
 
   interface TimelineEvents {

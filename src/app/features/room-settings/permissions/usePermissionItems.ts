@@ -99,6 +99,15 @@ export const usePermissionGroups = (): PermissionGroup[] => {
           description:
             'Announce joining and leaving a voice or video call. Members cannot join calls without this.',
         },
+        {
+          location: {
+            state: true,
+            key: StateEvent.DurnibleCallScreenshare,
+          },
+          name: 'Share Screen Status',
+          description:
+            'Show people outside the call that a member is sharing their screen. Screen sharing itself works without this.',
+        },
       ],
     };
 

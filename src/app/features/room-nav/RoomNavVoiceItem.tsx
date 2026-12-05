@@ -19,7 +19,6 @@ import {
 import FocusTrap from 'focus-trap-react';
 import { useFocusWithin, useHover } from 'react-aria';
 import { NavItem, NavItemContent, NavItemOptions, NavButton } from '../../components/nav';
-import { useActiveCallParticipantIds } from '../../hooks/call/useActiveCallParticipantIds';
 import type { CallParticipantState } from '../../hooks/call/useCallParticipantStates';
 import { useCallParticipantStates } from '../../hooks/call/useCallParticipantStates';
 import { useVoiceRoomEntry } from '../call/useVoiceRoomEntry';
@@ -60,6 +59,14 @@ function VoiceParticipant({ room, userId, participantState }: VoiceParticipantPr
         <TruncatedText as="span" size="T200">
           {displayName}
         </TruncatedText>
+        {participantState?.isScreensharing && (
+          <Icon
+            size="50"
+            src={Icons.Monitor}
+            filled
+            data-testid="voice-room-participant-screensharing"
+          />
+        )}
         {isMutedLocally && <Icon size="50" src={Icons.VolumeMute} filled />}
         {audioState === 'muted' && (
           <Icon
@@ -83,8 +90,7 @@ type RoomNavVoiceItemProps = {
   tall?: boolean;
 };
 export function RoomNavVoiceItem({ room, selected, isDrawerMode, tall }: RoomNavVoiceItemProps) {
-  const participantIds = useActiveCallParticipantIds(room);
-  const participantStates = useCallParticipantStates(room);
+  const { participantIds, participantStates } = useCallParticipantStates(room);
   const { entryState, enterVoiceRoom } = useVoiceRoomEntry(room);
   const isConnected = entryState.status === 'connected';
   const [hover, setHover] = useState(false);

@@ -9,6 +9,7 @@ export const BASE_URL = `http://localhost:${PORT}`;
 export const DIAGNOSTIC_SPECS = '**/diagnostic/**';
 const SEPARATELY_RUN_SPECS = ['**/performance/**', '**/desktop/**', DIAGNOSTIC_SPECS];
 const CALL_SPECS = '**/call/**';
+const CHROMIUM_DEVTOOLS_PROTOCOL_SPECS = '**/timelineTouchScroll.spec.ts';
 const CALL_PROJECT_WORKERS = 2;
 
 export default defineConfig({
@@ -53,7 +54,7 @@ export default defineConfig({
     },
     {
       name: 'firefox',
-      testIgnore: [...SEPARATELY_RUN_SPECS, CALL_SPECS],
+      testIgnore: [...SEPARATELY_RUN_SPECS, CALL_SPECS, CHROMIUM_DEVTOOLS_PROTOCOL_SPECS],
       use: {
         ...devices['Desktop Firefox'],
         launchOptions: { firefoxUserPrefs: { 'media.autoplay.default': 0 } },

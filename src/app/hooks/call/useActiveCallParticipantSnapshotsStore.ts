@@ -9,6 +9,7 @@ import {
 import { getLivekitParticipants } from './useLivekitParticipants';
 import {
   PARTICIPANT_SNAPSHOT_EVENTS,
+  checkIsScreensharing,
   checkIsScreenshareAudioEnabled,
 } from './useCallParticipantSnapshots';
 
@@ -21,6 +22,7 @@ const getActiveCallParticipantSnapshots = (
       identity: participant.identity,
       isLocal: participant.isLocal,
       isMicrophoneMuted: microphonePublication === undefined || microphonePublication.isMuted,
+      isScreensharing: checkIsScreensharing(participant),
       isScreenshareAudioEnabled: checkIsScreenshareAudioEnabled(participant),
     };
   });

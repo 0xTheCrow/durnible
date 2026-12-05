@@ -53,6 +53,7 @@ export type ActiveCallParticipantSnapshot = {
   identity: string;
   isLocal: boolean;
   isMicrophoneMuted: boolean;
+  isScreensharing: boolean;
   isScreenshareAudioEnabled: boolean;
 };
 

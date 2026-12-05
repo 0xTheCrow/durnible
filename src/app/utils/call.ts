@@ -1,4 +1,4 @@
-import type { MatrixClient, Room } from 'matrix-js-sdk';
+import type { MatrixClient, MatrixEvent, Room } from 'matrix-js-sdk';
 import type { CallMembership } from 'matrix-js-sdk/lib/matrixrtc';
 import { getMemberDisplayName } from './room';
 
@@ -160,6 +160,41 @@ export const checkIsCallDeviceSuperseded = (
       !membership.isExpired() &&
       checkIsMembershipNewer(membership, ownMembership)
   );
+};
+
+export type CallScreenshareContent = {
+  device_id?: string;
+  membership_created_ts?: number;
+};
+
+export type CallScreenshareEvent = Pick<MatrixEvent, 'getSender' | 'getStateKey'> & {
+  getContent: () => CallScreenshareContent;
+};
+
+export const getScreensharingUserIds = (
+  screenshareEvents: CallScreenshareEvent[],
+  memberships: CallDeviceMembership[]
+): Set<string> => {
+  const screensharingUserIds = new Set<string>();
+
+  screenshareEvents.forEach((screenshareEvent) => {
+    const userId = screenshareEvent.getSender();
+    if (!userId || screenshareEvent.getStateKey() !== userId) return;
+    const { device_id: deviceId, membership_created_ts: membershipCreatedTs } =
+      screenshareEvent.getContent();
+    if (typeof deviceId !== 'string' || typeof membershipCreatedTs !== 'number') return;
+
+    const isMembershipLive = memberships.some(
+      (membership) =>
+        membership.userId === userId &&
+        membership.deviceId === deviceId &&
+        membership.createdTs() === membershipCreatedTs &&
+        !membership.isExpired()
+    );
+    if (isMembershipLive) screensharingUserIds.add(userId);
+  });
+
+  return screensharingUserIds;
 };
 
 export const getActiveCallParticipantIds = (memberships: CallParticipantMembership[]): string[] => {

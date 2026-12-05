@@ -18,6 +18,7 @@ import { settingsAtom } from '../../state/settings';
 import { useActiveCallParticipantSnapshotsStore } from '../../hooks/call/useActiveCallParticipantSnapshotsStore';
 import { CallAudioRenderer } from './CallAudioRenderer';
 import { CallMicrophoneGate } from './CallMicrophoneGate';
+import { CallScreenshareStatePublisher } from './CallScreenshareStatePublisher';
 
 export function CallEngineMount() {
   const [callState, setCallState] = useAtom(callStateAtom);
@@ -118,6 +119,7 @@ export function CallEngineMount() {
     <>
       <CallAudioRenderer />
       <CallMicrophoneGate />
+      {connection && <CallScreenshareStatePublisher connection={connection} />}
     </>
   );
 }
