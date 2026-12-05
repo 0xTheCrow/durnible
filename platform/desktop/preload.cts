@@ -17,6 +17,7 @@ const VIDEO_TRANSCODE_START_CHANNEL = 'durnible:video-transcode:start';
 const VIDEO_TRANSCODE_CANCEL_CHANNEL = 'durnible:video-transcode:cancel';
 const DOWNLOAD_STATUS_CHANNEL = 'durnible:download:status';
 const DOWNLOAD_SHOW_IN_FOLDER_CHANNEL = 'durnible:download:show-in-folder';
+const WAYLAND_RENDERER_ARGUMENT = '--durnible-wayland';
 
 type MediaAuthConfig = {
   homeserverBaseUrl: string | null;
@@ -66,6 +67,7 @@ type DownloadStatus =
 contextBridge.exposeInMainWorld('durnibleDesktop', {
   isDesktop: true,
   platform: process.platform,
+  isWayland: process.argv.includes(WAYLAND_RENDERER_ARGUMENT),
   setMediaAuth: (config: MediaAuthConfig): void => {
     ipcRenderer.send(MEDIA_AUTH_IPC_CHANNEL, config);
   },

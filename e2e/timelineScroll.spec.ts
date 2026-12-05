@@ -8,30 +8,27 @@ import {
   historyEvent,
   liveMessageEvent,
   reactionEvent,
-  TEST_ROOM_ID,
 } from './fixtures/homeserver';
-import { PAGINATION_LIMIT } from '../src/app/features/room/timeline/timelineState';
+import {
+  BOOT_TIMEOUT_MS,
+  FILLER_COUNT,
+  LATEST_MESSAGE_BOTTOM_HIDDEN_DISTANCE_PX,
+  NEWEST_EVENT_ID,
+  SAMPLE_DURATION_MS,
+  STUCK_TO_BOTTOM_PX,
+  TRAILING_SPACE_PX,
+  getDistanceFromBottom,
+  openRoomAtLatestMessage,
+  roomPath,
+  timelineScrollSelector,
+} from './fixtures/timelineScroll';
+import { LATEST_MESSAGE_BOTTOM_RELEASE_THRESHOLD_PX } from '../src/app/features/room/timeline/hooks/useScrollController';
 
-const roomPath = `/home/${encodeURIComponent(TEST_ROOM_ID)}/`;
-
-const FILLER_COUNT = PAGINATION_LIMIT + 40;
 const SCROLL_UP_PX = 1200;
 const MIN_DISPLACEMENT_PX = 400;
 const LIVE_EDGE_TOLERANCE_PX = 40;
-const STUCK_TO_BOTTOM_PX = 8;
-const SAMPLE_DURATION_MS = 2000;
-const BOOT_TIMEOUT_MS = 20000;
 
-const NEWEST_EVENT_ID = `$filler${FILLER_COUNT - 1}`;
 const OLDER_VISIBLE_EVENT_ID = `$filler${FILLER_COUNT - 6}`;
-
-const timelineScrollSelector = '[data-testid="timeline-scroll"]';
-
-const getDistanceFromBottom = (page: Page): Promise<number> =>
-  page.evaluate((selector) => {
-    const scrollElement = document.querySelector(selector) as HTMLElement;
-    return scrollElement.scrollHeight - scrollElement.scrollTop - scrollElement.clientHeight;
-  }, timelineScrollSelector);
 
 const startSamplingDistanceFromBottom = (page: Page, durationMs: number = SAMPLE_DURATION_MS) =>
   page.evaluate(
@@ -67,14 +64,6 @@ const getTopVisibleEventId = (page: Page): Promise<string> =>
   }, timelineScrollSelector);
 
 const indexOfFiller = (eventId: string): number => Number(eventId.replace('$filler', ''));
-
-const openRoomAtLatestMessage = async (page: Page) => {
-  await page.goto(roomPath);
-  await expect(page.locator(`[data-message-id="${NEWEST_EVENT_ID}"]`)).toBeVisible({
-    timeout: BOOT_TIMEOUT_MS,
-  });
-  await expect.poll(() => getDistanceFromBottom(page)).toBeLessThan(STUCK_TO_BOTTOM_PX);
-};
 
 const openRoomScrolledUp = async (page: Page) => {
   await page.goto(roomPath);
@@ -170,7 +159,6 @@ test('jumping to latest lands on the bottom of the timeline', async ({ context, 
 });
 
 const GROWTH_PX = 300;
-const TRAILING_SPACE_PX = 24;
 
 const growNewestMessage = (page: Page) =>
   page.evaluate(
@@ -310,6 +298,64 @@ test('stays at the newest message when a first reaction lands on an older messag
   await expect(
     page.locator(`[data-message-id="${OLDER_VISIBLE_EVENT_ID}"]`).getByText('👍')
   ).toBeVisible();
+
+  await expect.poll(() => getDistanceFromBottom(page)).toBeLessThan(STUCK_TO_BOTTOM_PX);
+});
+
+const SMALL_SCROLL_UP_PX = Math.round(
+  (LATEST_MESSAGE_BOTTOM_RELEASE_THRESHOLD_PX + LATEST_MESSAGE_BOTTOM_HIDDEN_DISTANCE_PX) / 2
+);
+
+test('stays at the newest message when a first reaction lands after a small scroll up and back', async ({
+  context,
+  page,
+}) => {
+  await seedSession(context);
+  const stub = await stubHomeserver(page, {
+    timelineEvents: Array.from({ length: FILLER_COUNT }, (_unused, index) => textEvent(index)),
+  });
+
+  await openRoomAtLatestMessage(page);
+  await page.locator(timelineScrollSelector).hover();
+  await page.mouse.wheel(0, -SMALL_SCROLL_UP_PX);
+  await expect
+    .poll(() => getDistanceFromBottom(page))
+    .toBeGreaterThan(LATEST_MESSAGE_BOTTOM_RELEASE_THRESHOLD_PX);
+  expect(
+    await getDistanceFromBottom(page),
+    'the scroll up must stop while the latest message bottom is still in view'
+  ).toBeLessThan(LATEST_MESSAGE_BOTTOM_HIDDEN_DISTANCE_PX);
+
+  await page.mouse.wheel(0, SCROLL_UP_PX);
+  await expect.poll(() => getDistanceFromBottom(page)).toBeLessThan(STUCK_TO_BOTTOM_PX);
+
+  stub.pushTimeline([reactionEvent('$reaction', NEWEST_EVENT_ID, '👍')]);
+  await expect(
+    page.locator(`[data-message-id="${NEWEST_EVENT_ID}"]`).getByText('👍')
+  ).toBeVisible();
+
+  await expect.poll(() => getDistanceFromBottom(page)).toBeLessThan(STUCK_TO_BOTTOM_PX);
+});
+
+test('stays at the newest message when a first reaction lands after cancelling an edit', async ({
+  context,
+  page,
+}) => {
+  await seedSession(context);
+  const stub = await stubHomeserver(page, {
+    timelineEvents: Array.from({ length: FILLER_COUNT }, (_unused, index) => textEvent(index)),
+  });
+
+  await openRoomAtLatestMessage(page);
+  const newestMessage = page.locator(`[data-message-id="${NEWEST_EVENT_ID}"]`);
+  await newestMessage.hover();
+  await newestMessage.getByTestId('message-edit-btn').click();
+  await page.getByTestId('message-editor-cancel').click();
+  await expect(page.getByTestId('message-editor-cancel')).toHaveCount(0);
+  await expect.poll(() => getDistanceFromBottom(page)).toBeLessThan(STUCK_TO_BOTTOM_PX);
+
+  stub.pushTimeline([reactionEvent('$reaction', NEWEST_EVENT_ID, '👍')]);
+  await expect(newestMessage.getByText('👍')).toBeVisible();
 
   await expect.poll(() => getDistanceFromBottom(page)).toBeLessThan(STUCK_TO_BOTTOM_PX);
 });

@@ -1,8 +1,11 @@
 import React, { useEffect } from 'react';
-import { useAtom } from 'jotai';
+import { useAtom, useSetAtom } from 'jotai';
 import type { Participant } from 'livekit-client';
 import { ConnectionState, DisconnectReason, RoomEvent } from 'livekit-client';
-import { callStateAtom } from '../../state/call';
+import { MatrixRTCSessionEvent } from 'matrix-js-sdk/lib/matrixrtc';
+import { callStateAtom, isCallSupersededNoticeVisibleAtom } from '../../state/call';
+import { checkIsCallDeviceSuperseded } from '../../utils/call';
+import { useCallActions } from './CallProvider';
 import type { CallState } from '../../state/call';
 import { LEAVE_MEMBERSHIP_TIMEOUT_MS } from '../../plugins/call/CallConnection';
 import { setAudioSessionType } from '../../plugins/call/audioSession';
@@ -12,9 +15,10 @@ import {
 } from '../../plugins/call/playbackAudioContexts';
 import { useSetting } from '../../state/hooks/settings';
 import { settingsAtom } from '../../state/settings';
-import { useActiveCallParticipantEntriesStore } from '../../hooks/call/useActiveCallParticipantEntriesStore';
+import { useActiveCallParticipantSnapshotsStore } from '../../hooks/call/useActiveCallParticipantSnapshotsStore';
 import { CallAudioRenderer } from './CallAudioRenderer';
 import { CallMicrophoneGate } from './CallMicrophoneGate';
+import { CallScreenshareStatePublisher } from './CallScreenshareStatePublisher';
 
 export function CallEngineMount() {
   const [callState, setCallState] = useAtom(callStateAtom);
@@ -23,8 +27,10 @@ export function CallEngineMount() {
       ? callState.connection
       : undefined;
   const [preferredAudioOutputDeviceId] = useSetting(settingsAtom, 'preferredAudioOutputDeviceId');
+  const setIsCallSupersededNoticeVisible = useSetAtom(isCallSupersededNoticeVisibleAtom);
+  const { endCall } = useCallActions();
 
-  useActiveCallParticipantEntriesStore(connection?.livekitRoom);
+  useActiveCallParticipantSnapshotsStore(connection?.livekitRoom);
 
   useEffect(() => {
     if (!connection) return undefined;
@@ -84,10 +90,36 @@ export function CallEngineMount() {
     };
   }, [connection, setCallState]);
 
+  useEffect(() => {
+    if (!connection) return undefined;
+    const { matrixClient, rtcSession } = connection;
+    const userId = matrixClient.getUserId();
+    const deviceId = matrixClient.getDeviceId();
+    if (!userId || !deviceId) return undefined;
+
+    let isLeavingSupersededCall = false;
+    const leaveIfSuperseded = () => {
+      if (isLeavingSupersededCall) return;
+      if (!checkIsCallDeviceSuperseded(rtcSession.memberships, userId, deviceId)) return;
+      isLeavingSupersededCall = true;
+      setIsCallSupersededNoticeVisible(true);
+      endCall().catch((error) =>
+        console.error('CallEngineMount: failed to leave superseded call', error)
+      );
+    };
+
+    rtcSession.on(MatrixRTCSessionEvent.MembershipsChanged, leaveIfSuperseded);
+    leaveIfSuperseded();
+    return () => {
+      rtcSession.off(MatrixRTCSessionEvent.MembershipsChanged, leaveIfSuperseded);
+    };
+  }, [connection, endCall, setIsCallSupersededNoticeVisible]);
+
   return (
     <>
       <CallAudioRenderer />
       <CallMicrophoneGate />
+      {connection && <CallScreenshareStatePublisher connection={connection} />}
     </>
   );
 }

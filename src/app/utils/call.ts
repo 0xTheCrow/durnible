@@ -1,4 +1,4 @@
-import type { Room } from 'matrix-js-sdk';
+import type { MatrixClient, MatrixEvent, Room } from 'matrix-js-sdk';
 import type { CallMembership } from 'matrix-js-sdk/lib/matrixrtc';
 import { getMemberDisplayName } from './room';
 
@@ -112,6 +112,89 @@ export const getCallTileGridLayout = (
 
   const singleTileFit = getWidestTileFit(1, containerWidth, truncatedHeight, aspectRatio);
   return withTileHeight(singleTileFit, 1, aspectRatio);
+};
+
+export const refreshOccupiedCallMemberships = (matrixClient: MatrixClient): void => {
+  matrixClient.getRooms().forEach((room) => {
+    const rtcSession = matrixClient.matrixRTC.getActiveRoomSession(room);
+    if (!rtcSession || rtcSession.memberships.length === 0) return;
+    rtcSession
+      ._onRTCSessionMemberUpdate()
+      .catch((error) =>
+        console.error(
+          `refreshOccupiedCallMemberships: failed to refresh memberships for ${room.roomId}`,
+          error
+        )
+      );
+  });
+};
+
+export type CallDeviceMembership = Pick<CallMembership, 'userId' | 'deviceId' | 'createdTs'> & {
+  isExpired: () => boolean;
+};
+
+const checkIsMembershipNewer = (
+  candidate: CallDeviceMembership,
+  reference: CallDeviceMembership
+): boolean => {
+  const candidateCreatedTs = candidate.createdTs();
+  const referenceCreatedTs = reference.createdTs();
+  if (candidateCreatedTs !== referenceCreatedTs) return candidateCreatedTs > referenceCreatedTs;
+  return candidate.deviceId > reference.deviceId;
+};
+
+export const checkIsCallDeviceSuperseded = (
+  memberships: CallDeviceMembership[],
+  userId: string,
+  deviceId: string
+): boolean => {
+  const ownMembership = memberships.find(
+    (membership) => membership.userId === userId && membership.deviceId === deviceId
+  );
+  if (!ownMembership) return false;
+
+  return memberships.some(
+    (membership) =>
+      membership.userId === userId &&
+      membership.deviceId !== deviceId &&
+      !membership.isExpired() &&
+      checkIsMembershipNewer(membership, ownMembership)
+  );
+};
+
+export type CallScreenshareContent = {
+  device_id?: string;
+  membership_created_ts?: number;
+};
+
+export type CallScreenshareEvent = Pick<MatrixEvent, 'getSender' | 'getStateKey'> & {
+  getContent: () => CallScreenshareContent;
+};
+
+export const getScreensharingUserIds = (
+  screenshareEvents: CallScreenshareEvent[],
+  memberships: CallDeviceMembership[]
+): Set<string> => {
+  const screensharingUserIds = new Set<string>();
+
+  screenshareEvents.forEach((screenshareEvent) => {
+    const userId = screenshareEvent.getSender();
+    if (!userId || screenshareEvent.getStateKey() !== userId) return;
+    const { device_id: deviceId, membership_created_ts: membershipCreatedTs } =
+      screenshareEvent.getContent();
+    if (typeof deviceId !== 'string' || typeof membershipCreatedTs !== 'number') return;
+
+    const isMembershipLive = memberships.some(
+      (membership) =>
+        membership.userId === userId &&
+        membership.deviceId === deviceId &&
+        membership.createdTs() === membershipCreatedTs &&
+        !membership.isExpired()
+    );
+    if (isMembershipLive) screensharingUserIds.add(userId);
+  });
+
+  return screensharingUserIds;
 };
 
 export const getActiveCallParticipantIds = (memberships: CallParticipantMembership[]): string[] => {

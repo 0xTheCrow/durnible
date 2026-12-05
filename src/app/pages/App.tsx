@@ -14,7 +14,9 @@ import { createRouter } from './Router';
 import { ScreenSizeProvider, useScreenSize } from '../hooks/browser/useScreenSize';
 import { DesktopMenuBarSync } from '../platform/desktop/DesktopMenuBarSync';
 import { DesktopAppUpdatePrompt } from '../platform/desktop/DesktopAppUpdatePrompt';
-import { DownloadToasts } from '../components/download-toasts/DownloadToasts';
+import { DownloadToasts } from '../components/toast/download/DownloadToasts';
+import { CallSupersededToast } from '../components/toast/call-superseded/CallSupersededToast';
+import { ToastStackProvider } from '../components/toast/Toast';
 import { useCompositionEndTracking } from '../hooks/composer/useComposingCheck';
 import i18n, { setupI18n } from '../i18n';
 
@@ -51,7 +53,10 @@ function App() {
                           <JotaiProvider>
                             <DesktopMenuBarSync />
                             <DesktopAppUpdatePrompt />
-                            <DownloadToasts />
+                            <ToastStackProvider>
+                              <DownloadToasts />
+                              <CallSupersededToast />
+                            </ToastStackProvider>
                             <Suspense>
                               <RouterProvider router={createRouter(clientConfig, screenSize)} />
                             </Suspense>

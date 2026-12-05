@@ -2,7 +2,7 @@ import { style } from '@vanilla-extract/css';
 import { DefaultReset, color, config, toRem } from 'folds';
 import { SAFE_AREA_INSET_TOP } from '../../styles/safeArea';
 
-export const DownloadToastStack = style([
+export const ToastStack = style([
   DefaultReset,
   {
     position: 'fixed',
@@ -14,7 +14,7 @@ export const DownloadToastStack = style([
   },
 ]);
 
-export const DownloadToast = style([
+export const Toast = style([
   DefaultReset,
   {
     width: toRem(360),
@@ -29,7 +29,7 @@ export const DownloadToast = style([
   },
 ]);
 
-export const DownloadToastSummary = style([
+export const ToastSummary = style([
   DefaultReset,
   {
     minWidth: 0,
@@ -37,8 +37,8 @@ export const DownloadToastSummary = style([
   },
 ]);
 
-export const DownloadToastReveal = style([
-  DownloadToastSummary,
+export const ToastSummaryButton = style([
+  ToastSummary,
   {
     borderRadius: config.radii.R300,
     textAlign: 'left',

@@ -38,6 +38,8 @@ export enum StateEvent {
 
   PoniesRoomEmotes = 'im.ponies.room_emotes',
   PowerLevelTags = 'in.cinny.room.power_level_tags',
+
+  DurnibleCallScreenshare = 'durnible.call.screenshare',
 }
 
 export enum MessageEvent {

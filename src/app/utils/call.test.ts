@@ -5,7 +5,87 @@ import {
   CALL_TILE_MIN_WIDTH,
   CALL_TILE_PORTRAIT_ASPECT_RATIO,
   getCallTileGridLayout,
+  getScreensharingUserIds,
 } from './call';
+import type { CallDeviceMembership, CallScreenshareContent, CallScreenshareEvent } from './call';
+
+const ALICE_USER_ID = '@alice:example.org';
+const ALICE_DEVICE_ID = 'ALICEDEVICE';
+const MEMBERSHIP_CREATED_TS = 1_000;
+
+const createMembership = ({
+  createdTs = MEMBERSHIP_CREATED_TS,
+  isExpired = false,
+} = {}): CallDeviceMembership => ({
+  userId: ALICE_USER_ID,
+  deviceId: ALICE_DEVICE_ID,
+  createdTs: () => createdTs,
+  isExpired: () => isExpired,
+});
+
+const createScreenshareEvent = (
+  content: CallScreenshareContent,
+  { sender = ALICE_USER_ID, stateKey = ALICE_USER_ID } = {}
+): CallScreenshareEvent => ({
+  getSender: () => sender,
+  getStateKey: () => stateKey,
+  getContent: () => content,
+});
+
+const ALICE_SCREENSHARE_CONTENT: CallScreenshareContent = {
+  device_id: ALICE_DEVICE_ID,
+  membership_created_ts: MEMBERSHIP_CREATED_TS,
+};
+
+describe('getScreensharingUserIds', () => {
+  it('counts a user whose event matches a live membership', () => {
+    const screensharingUserIds = getScreensharingUserIds(
+      [createScreenshareEvent(ALICE_SCREENSHARE_CONTENT)],
+      [createMembership()]
+    );
+
+    expect(screensharingUserIds.has(ALICE_USER_ID)).toBe(true);
+  });
+
+  it.each([
+    {
+      name: 'the membership was recreated by a rejoin',
+      content: ALICE_SCREENSHARE_CONTENT,
+      memberships: [createMembership({ createdTs: MEMBERSHIP_CREATED_TS + 1 })],
+    },
+    {
+      name: 'the membership expired',
+      content: ALICE_SCREENSHARE_CONTENT,
+      memberships: [createMembership({ isExpired: true })],
+    },
+    {
+      name: 'the user left the call',
+      content: ALICE_SCREENSHARE_CONTENT,
+      memberships: [],
+    },
+    {
+      name: 'the event was cleared',
+      content: {},
+      memberships: [createMembership()],
+    },
+  ])('ignores a stale event when $name', ({ content, memberships }) => {
+    const screensharingUserIds = getScreensharingUserIds(
+      [createScreenshareEvent(content)],
+      memberships
+    );
+
+    expect(screensharingUserIds.size).toBe(0);
+  });
+
+  it('ignores an event whose state key does not belong to its sender', () => {
+    const screensharingUserIds = getScreensharingUserIds(
+      [createScreenshareEvent(ALICE_SCREENSHARE_CONTENT, { sender: '@mallory:example.org' })],
+      [createMembership()]
+    );
+
+    expect(screensharingUserIds.size).toBe(0);
+  });
+});
 
 describe('getCallTileGridLayout', () => {
   it.each([

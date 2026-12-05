@@ -19,6 +19,8 @@ export const activeCallRoomIdAtom = atom<string | undefined>((get) => {
 
 export const isCallPaneCollapsedAtom = atom(false);
 
+export const isCallSupersededNoticeVisibleAtom = atom(false);
+
 export type CallPopOut = {
   participant: Participant;
   source: Track.Source.Camera | Track.Source.ScreenShare;
@@ -47,11 +49,12 @@ export const getCallFocusedParticipantKey = (
     ? focusedParticipant.participantKey
     : undefined;
 
-export type ActiveCallParticipantEntry = {
+export type ActiveCallParticipantSnapshot = {
   identity: string;
   isLocal: boolean;
   isMicrophoneMuted: boolean;
+  isScreensharing: boolean;
   isScreenshareAudioEnabled: boolean;
 };
 
-export const activeCallParticipantEntriesAtom = atom<ActiveCallParticipantEntry[]>([]);
+export const activeCallParticipantSnapshotsAtom = atom<ActiveCallParticipantSnapshot[]>([]);

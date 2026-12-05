@@ -75,6 +75,7 @@ export const createRoomParentState = (parent: Room) => ({
 export const CALL_PARTICIPATION_EVENT_TYPES = [
   EventType.GroupCallMemberPrefix,
   EventType.RTCMembership,
+  StateEvent.DurnibleCallScreenshare,
 ] as const;
 
 export const allowCallParticipationEvents = async (
