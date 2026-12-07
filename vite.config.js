@@ -97,6 +97,7 @@ export default defineConfig({
       injectRegister: false,
       manifest: false,
       injectManifest: {
+        rollupFormat: 'iife',
         globPatterns: ['**/*.{js,css,html}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
       },
