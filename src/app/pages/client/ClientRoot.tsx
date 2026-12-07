@@ -25,8 +25,10 @@ import {
   clearLoginData,
   initClient,
   logoutClient,
+  logoutStoredSession,
   startClient,
 } from '../../../client/initMatrix';
+import { checkIsCryptoStoreAccountMismatchError } from '../../../client/cryptoStoreAccountMismatch';
 import { SplashScreen } from '../../components/splash-screen';
 import * as splashCss from '../../components/splash-screen/SplashScreen.css';
 import { ServerConfigsLoader } from '../../components/ServerConfigsLoader';
@@ -230,6 +232,9 @@ export function ClientRoot({ children }: ClientRootProps) {
   const [isSplashOverlayMounted, setIsSplashOverlayMounted] = useState(true);
   const hasError =
     loadState.status === AsyncStatus.Error || startState.status === AsyncStatus.Error;
+  const isCryptoStoreAccountMismatch =
+    loadState.status === AsyncStatus.Error &&
+    checkIsCryptoStoreAccountMismatchError(loadState.error);
 
   if (!baseUrl) return null;
 
@@ -327,31 +332,43 @@ export function ClientRoot({ children }: ClientRootProps) {
                         </Text>
                       ) : (
                         <Text data-testid="client-root-load-error-generic">
-                          {`Failed to load. ${loadState.error.message}`}
+                          {`Failed to load: ${loadState.error.message}`}
                         </Text>
                       ))}
                     {startState.status === AsyncStatus.Error && (
                       <Text data-testid="client-root-start-error">
-                        {`Failed to start. ${startState.error.message}`}
+                        {`Failed to start: ${startState.error.message}`}
                       </Text>
                     )}
-                    <Button
-                      data-testid="client-root-error-action"
-                      data-variant={loadState.status === AsyncStatus.Error ? 'reload' : 'retry'}
-                      variant="Critical"
-                      onClick={
-                        loadState.status === AsyncStatus.Error || !mx
-                          ? () => window.location.reload()
-                          : () =>
-                              startMatrix(mx).catch((err) =>
-                                console.error('ClientRoot: failed to start matrix client', err)
-                              )
-                      }
-                    >
-                      <Text as="span" size="B400">
-                        {loadState.status === AsyncStatus.Error ? 'Reload' : 'Retry'}
-                      </Text>
-                    </Button>
+                    {isCryptoStoreAccountMismatch ? (
+                      <Button
+                        data-testid="client-root-logout-action"
+                        variant="Critical"
+                        onClick={() => logoutStoredSession()}
+                      >
+                        <Text as="span" size="B400">
+                          Logout and Clear Local Data
+                        </Text>
+                      </Button>
+                    ) : (
+                      <Button
+                        data-testid="client-root-error-action"
+                        data-variant={loadState.status === AsyncStatus.Error ? 'reload' : 'retry'}
+                        variant="Critical"
+                        onClick={
+                          loadState.status === AsyncStatus.Error || !mx
+                            ? () => window.location.reload()
+                            : () =>
+                                startMatrix(mx).catch((err) =>
+                                  console.error('ClientRoot: failed to start matrix client', err)
+                                )
+                        }
+                      >
+                        <Text as="span" size="B400">
+                          {loadState.status === AsyncStatus.Error ? 'Reload' : 'Retry'}
+                        </Text>
+                      </Button>
+                    )}
                   </Box>
                 </Dialog>
               ) : (

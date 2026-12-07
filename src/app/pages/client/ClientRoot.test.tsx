@@ -3,7 +3,8 @@ import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { MatrixClient } from 'matrix-js-sdk';
 import { ClientRoot, isChunkLoadError } from './ClientRoot';
-import { initClient } from '../../../client/initMatrix';
+import { initClient, logoutStoredSession } from '../../../client/initMatrix';
+import { CRYPTO_STORE_ACCOUNT_MISMATCH_MESSAGE } from '../../../client/cryptoStoreAccountMismatch';
 import { getStoredSession } from '../../state/sessions';
 import { checkSessionLockFree, getSessionLock } from '../../utils/sessionLock';
 import { checkIsNativeMobileApp } from '../../platform/mobile';
@@ -13,6 +14,7 @@ vi.mock('../../../client/initMatrix', () => ({
   startClient: vi.fn(),
   clearCacheAndReload: vi.fn(),
   logoutClient: vi.fn(),
+  logoutStoredSession: vi.fn(),
 }));
 
 vi.mock('../../state/sessions', () => ({
@@ -34,6 +36,7 @@ vi.mock('../../platform/mobile', () => ({
 }));
 
 const mockInitClient = vi.mocked(initClient);
+const mockLogoutStoredSession = vi.mocked(logoutStoredSession);
 const mockGetStoredSession = vi.mocked(getStoredSession);
 const mockCheckSessionLockFree = vi.mocked(checkSessionLockFree);
 const mockGetSessionLock = vi.mocked(getSessionLock);
@@ -81,6 +84,9 @@ const CHUNK_ERROR = new Error(
   'Failed to fetch dynamically imported module: https://app.example.com/assets/index-D882sB8o.js'
 );
 const GENERIC_ERROR = new Error('No session Found!');
+const CRYPTO_STORE_ACCOUNT_MISMATCH_ERROR = new Error(
+  `${CRYPTO_STORE_ACCOUNT_MISMATCH_MESSAGE}: expected @user:example.com:DEVICEONE, got @user:example.com:DEVICETWO`
+);
 
 describe('ClientRoot error dialog', () => {
   let reloadSpy: ReturnType<typeof vi.fn>;
@@ -147,7 +153,7 @@ describe('ClientRoot error dialog', () => {
       mockInitClient.mockRejectedValue(GENERIC_ERROR);
     });
 
-    it('renders a reload action for all load failures', async () => {
+    it('renders a reload action and no logout action', async () => {
       render(<ClientRoot>loaded</ClientRoot>);
       await waitFor(() =>
         expect(screen.getByTestId('client-root-error-action')).toHaveAttribute(
@@ -155,6 +161,7 @@ describe('ClientRoot error dialog', () => {
           'reload'
         )
       );
+      expect(screen.queryByTestId('client-root-logout-action')).not.toBeInTheDocument();
     });
 
     it('surfaces the original error message to the user', async () => {
@@ -175,6 +182,32 @@ describe('ClientRoot error dialog', () => {
       fireEvent.click(screen.getByTestId('client-root-error-action'));
 
       expect(reloadSpy).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('when initClient fails because the crypto store belongs to another account', () => {
+    beforeEach(() => {
+      mockInitClient.mockRejectedValue(CRYPTO_STORE_ACCOUNT_MISMATCH_ERROR);
+    });
+
+    it('offers logout in place of reload', async () => {
+      render(<ClientRoot>loaded</ClientRoot>);
+      await waitFor(() =>
+        expect(screen.getByTestId('client-root-logout-action')).toBeInTheDocument()
+      );
+      expect(screen.queryByTestId('client-root-error-action')).not.toBeInTheDocument();
+    });
+
+    it('logs out the stored session when the logout action is clicked', async () => {
+      render(<ClientRoot>loaded</ClientRoot>);
+      await waitFor(() =>
+        expect(screen.getByTestId('client-root-logout-action')).toBeInTheDocument()
+      );
+
+      fireEvent.click(screen.getByTestId('client-root-logout-action'));
+
+      expect(mockLogoutStoredSession).toHaveBeenCalledOnce();
+      expect(reloadSpy).not.toHaveBeenCalled();
     });
   });
 });

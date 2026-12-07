@@ -7,6 +7,33 @@ import { clearNavToActivePathStore } from '../app/state/navToActivePath';
 import { startupMark } from '../app/utils/startupPerf';
 import { MEDIA_CACHE_BUCKETS } from '../app/utils/mediaCache';
 import { clearAccountScopedStorage } from '../app/utils/localStorage';
+import { getStoredSession } from '../app/state/sessions';
+
+export const SESSION_INDEXEDDB_NAMES = [
+  'matrix-js-sdk:web-sync-store',
+  'crypto-store',
+  'matrix-js-sdk::matrix-sdk-crypto',
+  'matrix-js-sdk::matrix-sdk-crypto-meta',
+];
+
+const deleteIndexedDBDatabase = (name: string): Promise<void> =>
+  new Promise((resolve) => {
+    let request: IDBOpenDBRequest;
+    try {
+      request = window.indexedDB.deleteDatabase(name);
+    } catch {
+      resolve();
+      return;
+    }
+    request.onsuccess = () => resolve();
+    request.onerror = () => resolve();
+    request.onblocked = () => resolve();
+  });
+
+export const deleteOrphanedSessionDatabases = async (): Promise<void> => {
+  if (getStoredSession() || !window.indexedDB) return;
+  await Promise.all(SESSION_INDEXEDDB_NAMES.map(deleteIndexedDBDatabase));
+};
 
 const clearCachedMedia = async (): Promise<void> => {
   if ('caches' in window) {
@@ -94,18 +121,7 @@ export const clearCacheAndReload = async (mx: MatrixClient) => {
 };
 
 export const clearLocalSessionData = async (mx?: MatrixClient) => {
-  if (mx) {
-    mx.stopClient();
-    await mx.clearStores();
-  } else {
-    const databases = await window.indexedDB.databases();
-    databases.forEach(({ name }) => {
-      if (name) {
-        window.indexedDB.deleteDatabase(name);
-      }
-    });
-  }
-
+  mx?.stopClient();
   await clearCachedMedia();
   clearAccountScopedStorage();
   window.location.reload();
@@ -122,3 +138,19 @@ export const logoutClient = async (mx: MatrixClient) => {
 };
 
 export const clearLoginData = async () => clearLocalSessionData();
+
+export const logoutStoredSession = async () => {
+  const session = getStoredSession();
+  if (!session) {
+    await clearLocalSessionData();
+    return;
+  }
+  await logoutClient(
+    createClient({
+      baseUrl: session.baseUrl,
+      accessToken: session.accessToken,
+      userId: session.userId,
+      deviceId: session.deviceId,
+    })
+  );
+};

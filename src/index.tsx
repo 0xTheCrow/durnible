@@ -17,6 +17,7 @@ import { getStoredAccessToken } from './app/state/sessions';
 import { checkIsServiceWorkerEnabled } from './app/utils/featureCheck';
 import { showUpdateToast } from './app/utils/updateToast';
 import App from './app/pages/App';
+import { deleteOrphanedSessionDatabases } from './client/initMatrix';
 
 document.body.classList.add(configClass, varsClass);
 
@@ -141,4 +142,4 @@ const mountApp = () => {
   root.render(<App />);
 };
 
-mountApp();
+deleteOrphanedSessionDatabases().finally(mountApp);
