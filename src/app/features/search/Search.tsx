@@ -395,7 +395,7 @@ export function Search({ onClose }: SearchProps) {
         <Line size="300" />
         <Box shrink="No" justifyContent="Center" style={{ padding: config.space.S200 }}>
           <Text size="T200" priority="300">
-            Type <b>#</b> for rooms, <b>@</b> for DMs and <b>*</b> for spaces. Hotkey:{' '}
+            Type <b>#</b> for rooms, <b>@</b> for DMs, and <b>*</b> for spaces. Hotkey:{' '}
             <b>{openSearchHotkeyDisplay}</b>
           </Text>
         </Box>
